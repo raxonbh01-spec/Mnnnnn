@@ -1,0 +1,37 @@
+name: build-typetree-bionic
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: UnityPy-Org/TypeTreeGeneratorAPI
+          submodules: recursive
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 9.0.x
+
+      - name: Publish for linux-bionic-arm64
+        run: |
+          export PATH="$ANDROID_NDK_LATEST_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin:$PATH"
+          dotnet publish TypeTreeGeneratorAPI -c Release -r linux-bionic-arm64 \
+            -p:DisableUnsupportedError=true -p:PublishAotUsingRuntimePack=true
+
+      - name: Package
+        run: |
+          mkdir -p out
+          cp -r bindings/python/TypeTreeGeneratorAPI out/
+          sed -i 's/system == "Linux"/system in ("Linux", "Android")/' \
+            out/TypeTreeGeneratorAPI/TypeTreeGenerator.py
+          cp TypeTreeGeneratorAPI/bin/Release/net9.0/linux-bionic-arm64/publish/*.so \
+            out/TypeTreeGeneratorAPI/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TypeTreeGeneratorAPI-android
+          path: out/
